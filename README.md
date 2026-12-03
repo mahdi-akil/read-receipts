@@ -15,13 +15,26 @@ The claim is refuted if any attack in a red-team harness obtains a record withou
 
 Out of scope by design: data already held in plaintext outside the key-release path, three or more trustees colluding, and what an authorised reader does with data after reading.
 
-## Plan
+## Plan and status
 
-- Append-only Merkle log (RFC 9162) with witness cosigning
-- 3-of-5 key release gated on log inclusion
-- Consult-scoped delegation to clinicians and AI agents, building on our [DPM 2026 paper](https://deic.uab.cat/dpm/dpm2026/resources/dpm2026-preproceedings.pdf)
-- The patient's monitor
-- An attack harness and a one-command experiment on synthetic data only
+- [x] Append-only Merkle log following RFC 9162 (`merkle.py`)
+- [x] Crypto helpers: signatures, sealing with a re-encryption check, Shamir 3-of-5 key sharing (`crypto.py`)
+- [x] Transparency log with witness cosigning (`log.py`)
+- [x] Consult-scoped read path with log-gated key release, for clinicians and AI agents, building on our [DPM 2026 paper](https://deic.uab.cat/dpm/dpm2026/resources/dpm2026-preproceedings.pdf) (`protocol.py`, `world.py`, synthetic patients in `synthetic.py`)
+- [ ] The patient's monitor
+- [ ] An attack harness and a one-command experiment, on synthetic data only
+
+For now the credentials are stand-ins: plain signatures take the place of the anonymous credentials from the DPM paper. The note at the top of `protocol.py` explains what that changes.
+
+## Run the tests
+
+You need Python 3.10 or newer. The only dependency is `cryptography`.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+PYTHONPATH=src .venv/bin/python -m unittest discover -s tests
+```
 
 ## Licence
 
