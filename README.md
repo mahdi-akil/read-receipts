@@ -21,7 +21,7 @@ Out of scope by design: data already held in plaintext outside the key-release p
 - [x] Crypto helpers: signatures, sealing with a re-encryption check, Shamir 3-of-5 key sharing (`crypto.py`)
 - [x] Transparency log with witness cosigning (`log.py`)
 - [x] Consult-scoped read path with log-gated key release, for clinicians and AI agents, building on our [DPM 2026 paper](https://deic.uab.cat/dpm/dpm2026/resources/dpm2026-preproceedings.pdf) (`protocol.py`, `world.py`, synthetic patients in `synthetic.py`)
-- [ ] The patient's monitor
+- [x] The patient's monitor: checks the log every minute, accepts only fresh, witness-cosigned heads, opens the patient's receipts, and warns when it has not been able to verify a fresh, complete log for more than ten minutes, whether the log answers wrongly or not at all (`monitor.py`)
 - [ ] An attack harness and a one-command experiment, on synthetic data only
 
 For now the credentials are stand-ins: plain signatures take the place of the anonymous credentials from the DPM paper. The note at the top of `protocol.py` explains what that changes.
