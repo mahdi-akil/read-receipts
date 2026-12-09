@@ -45,14 +45,19 @@ HOST_ID = "hospital-1"
 class Config:
     n_trustees: int = 5
     threshold: int = 3
-    n_witnesses: int = 3
-    quorum: int = 2
+    # Any two quorums of 3 out of 4 witnesses share 2 witnesses, so one dishonest
+    # witness cannot get two conflicting histories cosigned (2q - n > 1). With
+    # 2 of 3, it can: the log asks a different honest witness for each history.
+    n_witnesses: int = 4
+    quorum: int = 3
     n_patients: int = 12
     n_clinicians: int = 4
     n_agents: int = 2
     seed: int = 1
     trustee_checks: TrusteeChecks = field(default_factory=TrusteeChecks)
     monitor_require_cosigned: bool = True
+    monitor_max_head_age: int = 600  # seconds; the monitor checks every minute
+    monitor_deadline: bool = True  # warn when no fresh, complete log was verified for max_head_age
     cohort: dict[str, Any] | None = None  # e.g. from load_synthea_dir
 
 
@@ -98,7 +103,9 @@ class World:
             rec = PatientRecord(ref=ref, tag_key=os.urandom(32), enc=EncKey())
             self.patients[ref] = rec
             self.contents[ref] = p["records"]
-            self.pdp.register_patient(rec)
+            self.pdp.register_patient(ref, rec.enc.pub, rec.tag_key)  # public key and tag key only
+            for tr in self.trustees:  # the patient's app registers its key and tag key with each trustee
+                tr.register_patient(HOST_ID, ref, rec.enc.pub, rec.tag_key)
             self.host.enrol(ref, p["records"], self.trustees, cfg.threshold)
         self.clinicians = [Principal(f"dr-{i:02d}", "clinician", self.ci) for i in range(cfg.n_clinicians)]
         self.agents = [Principal(f"agent-{i:02d}", "agent", self.ci) for i in range(cfg.n_agents)]
@@ -203,6 +210,8 @@ class World:
                 quorum=self.cfg.quorum,
                 ci_pub=self.ci.pub,
                 pdp_pubs=self.pdp_pubs,
+                max_head_age=self.cfg.monitor_max_head_age,
                 require_cosigned=self.cfg.monitor_require_cosigned,
+                deadline=self.cfg.monitor_deadline,
             )
         return self._monitors[patient_ref]

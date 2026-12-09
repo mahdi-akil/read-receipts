@@ -46,6 +46,11 @@ def epoch_of(ts: int) -> int:
     return ts // EPOCH_SECONDS
 
 
+def patient_tag(tag_key: bytes, epoch: int) -> str:
+    """The blinded tag that marks a patient's receipts in one epoch."""
+    return hx(tag(tag_key, b"rr-tag-v1", epoch.to_bytes(8, "big")))
+
+
 def escrow_label(nonce_hex: str) -> bytes:
     return b"rr-escrow-v1|" + unhx(nonce_hex)
 
@@ -125,8 +130,17 @@ class Refusal(Exception):
 @dataclass
 class PatientRecord:
     ref: str  # stable pseudonymous reference used by the host, PDP and trustees
-    tag_key: bytes  # shared by the patient and their hospital at enrolment
+    tag_key: bytes  # the patient shares it with their hospital and registers it with the trustees at enrolment
     enc: EncKey  # the patient's own key (held by the patient's monitor)
+
+
+@dataclass(frozen=True)
+class PatientEnrolment:
+    """What the hospital's policy service knows about a patient: no private key."""
+
+    ref: str
+    pub: bytes
+    tag_key: bytes
 
 
 class PolicyDecisionPoint:
@@ -136,12 +150,12 @@ class PolicyDecisionPoint:
         self.host_id = host_id
         self.signer = SigningKey()
         self.pub = self.signer.pub
-        self.patients: dict[str, PatientRecord] = {}
+        self.patients: dict[str, PatientEnrolment] = {}
         self.cases: dict[str, tuple[str, str]] = {}  # case_id -> (responsible clinician id, patient_ref)
         self.shareable = {"specialist-consult", "second-opinion", "agent-summary"}
 
-    def register_patient(self, p: PatientRecord) -> None:
-        self.patients[p.ref] = p
+    def register_patient(self, patient_ref: str, patient_pub: bytes, tag_key: bytes) -> None:
+        self.patients[patient_ref] = PatientEnrolment(patient_ref, patient_pub, tag_key)
 
     def open_case(self, case_id: str, clinician_id: str, patient_ref: str) -> None:
         self.cases[case_id] = (clinician_id, patient_ref)
@@ -155,14 +169,14 @@ class PolicyDecisionPoint:
         if purpose not in self.shareable:
             raise Refusal("PURPOSE_NOT_ALLOWED")
         p = self.patients[patient_ref]
-        tags = {str(e): hx(tag(p.tag_key, b"rr-tag-v1", e.to_bytes(8, "big"))) for e in range(epoch_of(now), epoch_of(t_exp) + 1)}
+        tags = {str(e): patient_tag(p.tag_key, e) for e in range(epoch_of(now), epoch_of(t_exp) + 1)}
         body = {
             "v": 1,
             "host_id": self.host_id,
             "pk_A": hx(delegator.key.pub),
             "case_id": case_id,
             "patient_ref": patient_ref,
-            "patient_pub": hx(p.enc.pub),
+            "patient_pub": hx(p.pub),
             "tags": tags,
             "scope": sorted(scope),
             "scope_hash": scope_hash(scope),
@@ -328,9 +342,20 @@ class TrusteeChecks:
     escrow: bool = True
     replay: bool = True
     scope: bool = True
+    patient_binding: bool = True
 
 
 class Trustee:
+    """Holds one share of each record key and releases it only for a logged, in-scope request.
+
+    The patient's key and tag key come from the patient's own enrolment with
+    the trustee, not from the hospital's consult token. Otherwise the hospital
+    could sign a consult with a key and tag of its own: every other check would
+    pass, and the receipt would go to the hospital instead of the patient.
+    Trustees already see the patient reference in each request, so holding the
+    tag key tells them nothing new about who the patient is.
+    """
+
     def __init__(
         self,
         tid: str,
@@ -356,11 +381,17 @@ class Trustee:
         self.max_head_age = max_head_age
         self.checks = checks or TrusteeChecks()
         self.shares: dict[str, tuple[int, int]] = {}
+        self.patients: dict[tuple[str, str], tuple[bytes, bytes]] = {}
         self.served: set[bytes] = set()
         self.released = 0
+        self.release_log: list[str] = []  # request digests, so releases can be counted without the log
 
     def store(self, record_id: str, share: tuple[int, int]) -> None:
         self.shares[record_id] = share
+
+    def register_patient(self, host_id: str, patient_ref: str, patient_pub: bytes, tag_key: bytes) -> None:
+        """Called by the patient's app at enrolment, not by the hospital."""
+        self.patients[(host_id, patient_ref)] = (patient_pub, tag_key)
 
     def release(self, msg: dict, now: int) -> bytes:
         """Check a read request and return this trustee's key share, sealed to the reader."""
@@ -386,8 +417,16 @@ class Trustee:
         check_request(request, pi, self.ci_pub, self.pdp_pubs, check_scope=c.scope)
         if abs(now - request["ts"]) > self.max_skew:
             raise Refusal("NOT_FRESH")
+        patient_pub = unhx(request["auth"]["body"]["patient_pub"])
+        if c.patient_binding:
+            bound = self.patients.get((request["host_id"], request["patient_ref"]))
+            if bound is None:
+                raise Refusal("PATIENT_NOT_ENROLLED")
+            if patient_pub != bound[0]:
+                raise Refusal("PATIENT_KEY_MISMATCH")
+            if request["patient_tag"] != patient_tag(bound[1], request["epoch"]):
+                raise Refusal("PATIENT_TAG_MISMATCH")
         if c.patient_copy:
-            patient_pub = unhx(request["auth"]["body"]["patient_pub"])
             if not reseal_matches(patient_pub, patient_copy_plaintext(request, pi), LABEL_PATIENT_COPY, msg.get("r_patient", b""), unhx(e["patient_copy"])):
                 raise Refusal("PATIENT_COPY_INVALID")
         if c.escrow:
@@ -402,6 +441,7 @@ class Trustee:
             raise Refusal("NO_SUCH_RECORD")
         self.served.add(key)
         self.released += 1
+        self.release_log.append(hx(request_digest(request)))
         x, y = self.shares[rid]
         label = LABEL_SHARE + request_digest(request)
         sealed, _ = seal(unhx(request["reader_eph"]), canon({"x": x, "y": str(y)}), label)
