@@ -121,16 +121,6 @@ monitor accepts stale heads                                0             0      
 monitor has no deadline for an unverifiable log             0             0            47            13             0        0
 ```
 
-## Gaps found in review
-
-The first two came from our own review on 3 December, the third from a second review the same day. All three are kept as negative controls, so anyone can watch the earlier design fail.
-
-- **The hospital could send the receipt to itself.** Trustees used to take the patient's key and tag from the consult token, which the hospital's policy service signs. A consult signed with a key and tag of the hospital's own passed every check, and the patient never saw a receipt. Trustees now check against what the patient registered at enrolment (`Trustee.register_patient`).
-- **Two of three witnesses were not enough.** With one dishonest witness, the log could get the history with the receipt cosigned by witnesses 1 and 2 for the trustees, and a history without it cosigned by witnesses 1 and 3 for the patient. With four witnesses and a quorum of three, any two quorums share two witnesses, at least one of them honest.
-- **A log that went silent was never reported.** The monitor warned about bad answers but returned quietly when it got no answer. It now warns once it has not verified a fresh, complete log for more than ten minutes, whatever the reason.
-
-The review also found that the hospital's policy service received the patient's whole record object, private key included. It now gets only the public key and the tag key. The earlier harness missed these gaps because it had no attacker that thought like the hospital, its dishonest-witness attack let every honest witness see both histories, and no attacker simply stopped answering. A finite set of attacks can find counterexamples but cannot prove there are none. That is why the funded work includes a formal model of the protocol.
-
 ## What this demo does not do
 
 - **Credentials are stand-ins.** The consult-scoped delegatable anonymous credentials of [Akil and Pallas (DPM 2026)](https://deic.uab.cat/dpm/dpm2026/resources/dpm2026-preproceedings.pdf) hide the reader from trustees and patient, and prove the escrow with verifiable encryption. Here they are plain Ed25519 certificates and signatures, and the escrow is checked by re-encryption, so trustees and patient see the reader's identity. With the real credentials, the patient sees a valid credential for the consult, and only the auditor can resolve who the reader is. Making the trustee checks work in zero knowledge is the main research question of the funded work.
@@ -141,7 +131,6 @@ The review also found that the hospital's policy service received the patient's 
 - **Trustees see the request:** which category of which pseudonymous patient, under which case. The public log sees only a rotating tag, a hash, a ciphertext, and its size and timing.
 - **One process, no network.** Timings are compute only. A deployment adds about two network round trips: one to the log and witnesses, and one to the trustees in parallel.
 - **The log is a small stand-in.** `merkle.py` and `log.py` implement the RFC 9162 tree and quorum cosigning in about 250 lines, so the experiment runs anywhere with one dependency. The funded version moves to [Tessera](https://github.com/transparency-dev/tessera) and witnesses following the C2SP [tlog-witness](https://c2sp.org/tlog-witness) and [tlog-cosignature](https://c2sp.org/tlog-cosignature) specifications.
-- **Not yet built:** emergency (break-glass) access, versioned record keys, the ten-year linkage measurement, FHIR server integration, and the real credential proofs.
 
 ## Relation to other work
 
@@ -150,7 +139,6 @@ The review also found that the hospital's policy service received the patient's 
 - **Pulls, Peeters and Wouters, "Distributed privacy-preserving transparency logging", WPES 2013, and Peeters and Pulls, "Insynd", 2015.** Logs of data processing addressed to the individual user, unlinkable to outsiders, with an untrusted log server. There, the service provider still decides to log. Here, the key is not released unless the log entry exists.
 - **Transparent (accountable) decryption** (Ryan 2017, Li et al. 2023, and Cheval, Moreira and Ryan 2023). Key release that leaves evidence in a log. This project adds health-specific delegation, scope binding, framing resistance and patient-side checking.
 - **TwinLLM.** Hash-chains every query-tool call and signs anchors of the chain every ten minutes. An exported anchor kept elsewhere guards against the key and anchors being replaced. An anchor proves what was recorded, not that every access was. This prototype is the multi-party step: the key is not released unless the access is recorded where the patient can check it.
-- **Certificate Transparency** (RFC 9162). The Merkle tree, inclusion proofs and consistency proofs follow it exactly. Witness cosigning follows the same idea as the C2SP tlog-witness ecosystem (transparency.dev).
 
 ## Layout
 
