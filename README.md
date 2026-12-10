@@ -26,7 +26,7 @@ Assumed: enrolment is done correctly (the host creates the record keys and keeps
 - [x] Consult-scoped read path with log-gated key release, for clinicians and AI agents, building on our [DPM 2026 paper](https://deic.uab.cat/dpm/dpm2026/resources/dpm2026-preproceedings.pdf) (`protocol.py`, `world.py`, synthetic patients in `synthetic.py`)
 - [x] The patient's monitor: checks the log every minute, accepts only fresh, witness-cosigned heads, opens the patient's receipts, and warns when it has not been able to verify a fresh, complete log for more than ten minutes, whether the log answers wrongly or not at all (`monitor.py`)
 - [x] Fixes from review (see below)
-- [ ] Attack harness: seven attack classes, scored against what the attacker decrypted and what the trustees released, not against the log
+- [x] Attack harness: seven attack classes, scored against what the attacker decrypted and what the trustees released, not against the log (`attacks.py`)
 - [ ] One-command experiment with negative controls, on synthetic data only
 
 For now the credentials are stand-ins: plain signatures take the place of the anonymous credentials from the DPM paper. The note at the top of `protocol.py` explains what that changes.
