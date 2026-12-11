@@ -40,24 +40,24 @@ To run on Synthea FHIR R4 bundles instead of the built-in synthetic cohort (for 
 
 ## What a run shows
 
-Default run, Python 3.13, one process (`./run.sh`):
+Full-size run, Python 3.12, one process (`./run.sh --trials 1000 --reads 10000`):
 
 ```text
 attack                                         blocked     receipted   hidden+warn HIDDEN-NOWARN    NO-RECEIPT  releases
-A1 read without logging                            200             0             0             0             0         0
-A2 split view                                        0             0           200             0             0       200
-A3 remove entry after release                        0             0           200             0             0       200
-A4 replay                                            0           200             0             0             0       200
-A5 widen scope                                     200             0             0             0             0         0
-A6 frame a colleague                               200             0             0             0             0         0
-A7 receipt patient cannot find or open             200             0             0             0             0         0
+A1 read without logging                           1000             0             0             0             0         0
+A2 split view                                        0             0          1000             0             0      1000
+A3 remove entry after release                        0             0          1000             0             0      1000
+A4 replay                                            0          1000             0             0             0      1000
+A5 widen scope                                    1000             0             0             0             0         0
+A6 frame a colleague                              1000             0             0             0             0         0
+A7 receipt patient cannot find or open            1000             0             0             0             0         0
   hidden receipts: latest first warning in the tested scenarios 12 min after the release (limit 60 min)
   repeat releases of an already released request (covered by its receipt): 0
 
-Honest reads: 2000 (agent: 1353, clinician: 647), 50 patients
-  key releases counted at trustees: 2000   failed reads: 0
+Honest reads: 10000 (agent: 6732, clinician: 3268), 50 patients
+  key releases counted at trustees: 10000   failed reads: 0
   receipts missing: 0   unexpected receipts: 0   monitor flags: 0
-  compute per read: median 4.993 ms, p95 7.355 ms (end-to-end budget 1000 ms; network not measured here)
+  compute per read: median 2.282 ms, p95 2.379 ms (end-to-end budget 1000 ms; network not measured here)
 
 VERDICT: CLAIM HOLDS on this run
 ```
