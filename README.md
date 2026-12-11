@@ -22,7 +22,7 @@ The warning is about the log, not about a particular receipt. A receipt records 
 
 ## Run it
 
-One command runs the unit tests and then the experiment. It needs Python 3.10+, and the only dependency is `cryptography`.
+One command runs the unit tests and then the experiment. It needs Python 3.10 or newer, and the only dependency is `cryptography`, which `run.sh` installs into a local `.venv`. The script finds a suitable Python by itself, also when the default `python3` is older, as on many Macs. If it finds none and Docker is installed, it runs the same steps in Docker. To choose a Python yourself, run `PYTHON=/path/to/python ./run.sh`. On Windows, use WSL or Docker.
 
 ```bash
 ./run.sh              # 200 trials per attack, 2,000 honest reads, about 3 minutes
@@ -35,6 +35,8 @@ Results are written to `results/results.json` and `results/summary.txt`. With Do
 ```bash
 docker build -t read-receipts . && docker run --rm -v "$PWD/results:/app/results" read-receipts
 ```
+
+Options such as `--quick` go at the end of the `docker run` command.
 
 To run on Synthea FHIR R4 bundles instead of the built-in synthetic cohort (for example a cohort generated with [TwinLLM](https://github.com/Opening-Science/twin-llm)), use `./run.sh --synthea path/to/fhir`.
 
